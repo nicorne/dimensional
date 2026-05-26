@@ -50,55 +50,6 @@ Run `dimos list` for the full list.
 
 ---
 
-## Apple Silicon macOS local setup
-
-Verified on Apple Silicon for local replay/dev. This is CPU-only, not a CUDA/NVIDIA setup.
-
-```bash
-GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/dimensionalOS/dimos.git dimos
-cd dimos
-brew install portaudio
-uv sync --extra unitree --extra cpu
-git lfs pull --include='data/.lfs/go2_short.db.tar.gz'
-```
-
-macOS LCM route, rerun after reboot/network changes:
-
-```bash
-sudo route delete -net 224.0.0.0/4 || true
-sudo route add -net 224.0.0.0/4 -interface lo0
-```
-
-Replay SQLite fix for Python.org 3.12:
-
-```bash
-LDFLAGS="-L/opt/homebrew/opt/sqlite/lib" \
-CPPFLAGS="-I/opt/homebrew/opt/sqlite/include" \
-uv pip install pysqlite3
-cat > .venv/lib/python3.12/site-packages/sitecustomize.py <<'PY'
-import sys
-import pysqlite3
-sys.modules["sqlite3"] = pysqlite3
-PY
-
-mkdir -p .venv/lib
-ln -sf /Library/Frameworks/Python.framework/Versions/3.12/lib/libpython3.12.dylib \
-  .venv/lib/libpython3.12.dylib
-```
-
-Run/stop replay:
-
-```bash
-uv run dimos --replay run unitree-go2
-uv run dimos stop
-```
-
-Expected: Command Center on `http://localhost:7779/`, Rerun on `rerun+http://127.0.0.1:9877/proxy`.
-
-CUDA decision: use the Mac for editing, replay, Rerun, hosted VLM/LLM inference APIs, and lighter local CPU perception when fast enough, e.g. YOLO. Use cloud GPU or the event Ubuntu/NVIDIA machine for CUDA-specific work, local VLM/LLM inference, and heavy GPU perception. Docker Desktop on Apple Silicon does not provide NVIDIA CUDA.
-
----
-
 ## Tools available to you (MCP)
 
 **MCP only works if the blueprint includes `McpServer`.** All shipped agentic blueprints use `McpServer` + `McpClient`. E.g.: `unitree-go2-agentic`.
