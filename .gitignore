@@ -86,3 +86,9 @@ htmlcov/
 
 # Memory2 autorecord
 recording*.db
+
+# Forge auth tokens — primary location is ~/.dimos/forge_auth.json
+# (outside the repo), this entry is defensive against any in-repo .dimos/.
+.dimos/
+**/.dimos/
+forge_auth.json

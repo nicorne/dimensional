@@ -141,6 +141,10 @@ def create_dynamic_callback():  # type: ignore[no-untyped-def]
 main.callback()(create_dynamic_callback())  # type: ignore[no-untyped-call]
 main.add_typer(go2tool_app, name="go2tool")
 
+from dimos.forge.cli import forge_app
+
+main.add_typer(forge_app, name="forge")
+
 
 def arg_help(
     config: type[BaseModel],
