@@ -58,6 +58,9 @@ def _run_repl() -> None:
     from prompt_toolkit.formatted_text import HTML
 
     from dimos.forge.loop import ForgeAgent
+    from dimos.forge.preflight import preflight
+
+    preflight()
 
     agent = ForgeAgent()
     session: PromptSession[str] = PromptSession(
