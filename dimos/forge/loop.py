@@ -34,6 +34,7 @@ from typing import Any
 from dimos.forge.codex.oauth import CodexAuthError
 from dimos.forge.codex.runtime import CodexContext, run_codex_turn
 from dimos.forge.display import KawaiiSpinner, get_tool_emoji
+from dimos.forge.feedback import ToolStreamSubscriber
 from dimos.forge.system_prompt import SYSTEM_PROMPT
 from dimos.forge.tools import TOOLS, TOOLS_BY_NAME, ToolSpec
 
@@ -90,6 +91,18 @@ class ForgeAgent:
         self.input_items: list[dict] = []
         self.tools = _tool_defs_for_codex()
         self.system_prompt = SYSTEM_PROMPT
+        # Mirrors McpClient's tool_stream subscription (mcp_client.py:204-209)
+        # — same notifications, delivered over MCP SSE instead of LCM so we
+        # can consume them from this sibling process.
+        self.feedback = ToolStreamSubscriber()
+        self.feedback.start()
+
+    def shutdown(self) -> None:
+        self.feedback.stop()
+
+    def _drain_feedback(self) -> None:
+        for line in self.feedback.drain():
+            self.input_items.append({"role": "user", "content": line})
 
     # ------------------------------------------------------------------ turn
 
@@ -99,9 +112,11 @@ class ForgeAgent:
         assistant message with no tool calls. Yields rendered between-turn
         structure; streamed assistant text is written directly to stdout.
         """
+        self._drain_feedback()
         self.input_items.append({"role": "user", "content": user_text})
 
         for _ in range(_MAX_TOOL_ITERATIONS):
+            self._drain_feedback()
             spinner = KawaiiSpinner("thinking", spinner_type="dots")
             stopped: list[bool] = [False]
 

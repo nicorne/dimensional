@@ -138,9 +138,11 @@ TOOLS: list[ToolSpec] = [
     _spec(
         "dimos_lifecycle_start",
         (
-            "Start dimos in daemon mode with the given blueprint. Pass "
-            "simulation='mujoco' (or 'dimsim') to run the robot in a "
-            "simulator instead of trying to connect to real hardware."
+            "Start dimos in daemon mode with the given blueprint. Blocks "
+            "until dimos is ready (~90-180 s) and returns ok: or error: "
+            "with the captured launch output. Pass simulation='mujoco' "
+            "(or 'dimsim') to run the robot in a simulator instead of "
+            "trying to connect to real hardware."
         ),
         {
             "type": "object",
@@ -173,6 +175,25 @@ TOOLS: list[ToolSpec] = [
         ),
         {"type": "object", "properties": {}},
         dimos_lifecycle.restart,
+    ),
+    _spec(
+        "dimos_module_reload",
+        (
+            "Hot-reload a deployed Module class (default: ForgeSkills) in "
+            "the running dimos process — re-executes its source file and "
+            "respawns just that worker on a fresh forkserver child (~5 s). "
+            "The MCP skill list refreshes automatically; no polling needed. "
+            "Use after editing files under dimos/skills/forge/. For new "
+            "pip deps, edits to registry.py, or files outside the forge "
+            "skills tree, use dimos_lifecycle_restart instead."
+        ),
+        {
+            "type": "object",
+            "properties": {
+                "class_name": {"type": "string", "default": "ForgeSkills"},
+            },
+        },
+        dimos_lifecycle.reload,
     ),
     _spec(
         "dimos_lifecycle_status",

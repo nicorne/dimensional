@@ -67,24 +67,27 @@ def _run_repl() -> None:
 
     typer.echo("forge ready. Ctrl-D or 'exit' to quit. Submit with Enter.\n")
 
-    while True:
-        try:
-            user_input = session.prompt(HTML("<ansigreen><b>you ></b></ansigreen> "))
-        except (EOFError, KeyboardInterrupt):
-            typer.echo("\nbye.")
-            return
+    try:
+        while True:
+            try:
+                user_input = session.prompt(HTML("<ansigreen><b>you ></b></ansigreen> "))
+            except (EOFError, KeyboardInterrupt):
+                typer.echo("\nbye.")
+                return
 
-        text = user_input.strip()
-        if not text:
-            continue
-        if text.lower() in {"exit", "quit"}:
-            typer.echo("bye.")
-            return
+            text = user_input.strip()
+            if not text:
+                continue
+            if text.lower() in {"exit", "quit"}:
+                typer.echo("bye.")
+                return
 
-        try:
-            for chunk in agent.turn(text):
-                sys.stdout.write(chunk)
-                sys.stdout.flush()
-            sys.stdout.write("\n")
-        except Exception as exc:
-            typer.echo(f"\n[forge error] {exc}", err=True)
+            try:
+                for chunk in agent.turn(text):
+                    sys.stdout.write(chunk)
+                    sys.stdout.flush()
+                sys.stdout.write("\n")
+            except Exception as exc:
+                typer.echo(f"\n[forge error] {exc}", err=True)
+    finally:
+        agent.shutdown()

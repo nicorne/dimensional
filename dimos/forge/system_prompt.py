@@ -72,17 +72,28 @@ external libraries.
 2. ``read_file`` the relevant existing skills so you write idiomatic code.
 3. ``write_file`` your new mixin/module. ``edit_file`` the assembly point \
 (``__init__.py`` or ``registry.py``).
-4. ``dimos_lifecycle_restart`` — kicks off a dimos restart. It returns \
-within ~20 s with one of two replies:
-   * ``ok: dimos restarted and MCP reachable.`` — go straight to step 5.
-   * ``dimos restarted but MCP is not reachable yet ...`` — cold start can \
-take 60-90 s. Tell the operator something like *"dimos restart in progress, \
-will check back in ~30 s"*, then call ``dimos_lifecycle_status`` periodically \
-(or invoke a skill directly — it'll return *"dimos not running"* until MCP is \
-up).
-5. Once MCP is up, ``dimos_skill`` to invoke your new skill and check it works.
-6. On failure: ``dimos_lifecycle_log`` to read the last 100-200 lines, \
-``edit_file`` to fix, restart, retry.
+4. Reload to pick up the new code. Two paths — pick by what you edited:
+   * **Default — ``dimos_module_reload`` (~5 s).** Use when your edits \
+stayed inside ``dimos/skills/forge/`` (mixin files and/or its \
+``__init__.py``). Returns synchronously when the worker is back; no \
+polling needed.
+   * **Full restart — ``dimos_lifecycle_restart`` (~90-180 s).** Use \
+when you edited ``registry.py``, added a new ``Module`` class under \
+``modules/``, ran ``pip install``, or touched anything outside \
+``dimos/skills/forge/``. Blocks until dimos is ready; the return value \
+starts with ``ok:`` on success or ``error:`` plus the captured \
+stdout/stderr on failure. Tell the operator *"restarting dimos, may take \
+a couple minutes..."* before calling it.
+5. Once reload/restart returns ``ok``, invoke your new skill with \
+``dimos_skill`` and verify the output.
+6. On failure the restart/reload return value already contains the \
+crash output. Use ``dimos_lifecycle_log`` only when you need older log \
+lines from a process that's still running.
+
+# Starting dimos from scratch
+If ``dimos_lifecycle_status`` reports *"No running DimOS instance"*, use \
+``dimos_lifecycle_start`` (synchronous, blocks until ready) instead of \
+``restart``. It returns ``ok:`` once MCP is reachable.
 
 # Running dimos in simulation
 When the operator says anything like "run the sim", "test in simulation", "use \
