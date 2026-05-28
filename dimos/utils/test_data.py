@@ -16,6 +16,7 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+from typing import Any
 
 import pytest
 
@@ -130,6 +131,64 @@ def test_pull_dir() -> None:
         with file.open("rb") as f:
             sha256 = hashlib.sha256(f.read()).hexdigest()
             assert sha256 == expected_hash
+
+
+def test_lfs_pull_prefers_dimensional_remote(monkeypatch, tmp_path: Path) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd == ["git", "remote", "-v"]:
+            return subprocess.CompletedProcess(
+                cmd,
+                0,
+                stdout=(
+                    "dimentional\thttps://github.com/nicorne/dimentional.git (fetch)\n"
+                    "origin\thttps://github.com/dimensionalOS/dimos.git (fetch)\n"
+                ),
+                stderr="",
+            )
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(data.subprocess, "run", fake_run)
+
+    data._lfs_pull(tmp_path / "data/.lfs/mujoco_sim.tar.gz", tmp_path)
+
+    assert calls[-1] == [
+        "git",
+        "lfs",
+        "pull",
+        "origin",
+        "--include",
+        "data/.lfs/mujoco_sim.tar.gz",
+    ]
+
+
+def test_lfs_pull_falls_back_to_default_remote(monkeypatch, tmp_path: Path) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd == ["git", "remote", "-v"]:
+            return subprocess.CompletedProcess(
+                cmd,
+                0,
+                stdout="dimentional\thttps://github.com/nicorne/dimentional.git (fetch)\n",
+                stderr="",
+            )
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(data.subprocess, "run", fake_run)
+
+    data._lfs_pull(tmp_path / "data/.lfs/mujoco_sim.tar.gz", tmp_path)
+
+    assert calls[-1] == [
+        "git",
+        "lfs",
+        "pull",
+        "--include",
+        "data/.lfs/mujoco_sim.tar.gz",
+    ]
 
 
 def test_lfs_path_lazy_creation() -> None:

@@ -166,23 +166,58 @@ def _is_lfs_pointer_file(file_path: Path) -> bool:
         return False
 
 
+def _preferred_lfs_remotes(repo_root: Path) -> list[str]:
+    result = subprocess.run(
+        ["git", "remote", "-v"],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    remote_urls: dict[str, str] = {}
+    for line in result.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[2] == "(fetch)":
+            remote_urls[parts[0]] = parts[1]
+
+    remotes = [
+        remote
+        for remote, url in remote_urls.items()
+        if "github.com/dimensionalOS/dimos" in url or "github.com:dimensionalOS/dimos" in url
+    ]
+    if "origin" in remote_urls and "origin" not in remotes:
+        remotes.append("origin")
+    return remotes
+
+
 def _lfs_pull(file_path: Path, repo_root: Path) -> None:
-    try:
-        relative_path = file_path.relative_to(repo_root)
+    relative_path = str(file_path.relative_to(repo_root))
 
-        env = os.environ.copy()
-        env["GIT_LFS_FORCE_PROGRESS"] = "1"
+    env = os.environ.copy()
+    env["GIT_LFS_FORCE_PROGRESS"] = "1"
 
-        subprocess.run(
-            ["git", "lfs", "pull", "--include", str(relative_path)],
+    commands = [
+        ["git", "lfs", "pull", remote, "--include", relative_path]
+        for remote in _preferred_lfs_remotes(repo_root)
+    ]
+    commands.append(["git", "lfs", "pull", "--include", relative_path])
+
+    errors = []
+    for command in commands:
+        result = subprocess.run(
+            command,
             cwd=repo_root,
-            check=True,
             env=env,
+            capture_output=True,
+            text=True,
         )
-    except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"Failed to pull LFS file {file_path}: {e}")
+        if result.returncode == 0:
+            return None
 
-    return None
+        output = (result.stderr or result.stdout).strip()
+        errors.append(f"{' '.join(command)} exited {result.returncode}: {output}")
+
+    raise RuntimeError(f"Failed to pull LFS file {file_path}:\n" + "\n".join(errors))
 
 
 def _decompress_archive(filename: str | Path) -> Path:
